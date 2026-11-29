@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# get-issue.sh - Fetch a GitHub issue (with all comments) and print it as JSON.
+# view-issue.sh - Fetch a GitHub issue (with all comments) and print it as JSON.
 #
-# Usage:   get-issue.sh <issue-number>
-# Example: get-issue.sh 42        (a leading '#' is also accepted: '#42')
+# Usage:   view-issue.sh <issue-number>
+# Example: view-issue.sh 42        (a leading '#' is also accepted: '#42')
 #
 # Designed for non-interactive / headless use (e.g. called from an AI skill):
 #   - Never prompts. Success: one JSON object on stdout, exit 0.
@@ -34,7 +34,7 @@ set -euo pipefail
 # so the script reads from the repo the workflow runs in, on the right host.
 # Outside Actions, the hardcoded fallbacks below are used.
 # ---------------------------------------------------------------------------
-REPO="${GITHUB_REPOSITORY:-OWNER/REPO}"
+REPO="${GITHUB_REPOSITORY:-Richie-Moon/TCGPocketBattler}"
 # REST API base URL fallback:
 #   github.com                    -> https://api.github.com
 #   GitHub Enterprise Cloud (ghe.com, data residency) -> https://api.<subdomain>.ghe.com
@@ -72,7 +72,7 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 # Headers go in a private temp file so the token never appears on a command line
 # (and therefore not in `ps` output or shell traces).
 HEADERS="$WORK_DIR/headers"
-( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: get-issue-script\n' "$TOKEN" >"$HEADERS" )
+( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: view-issue-script\n' "$TOKEN" >"$HEADERS" )
 
 # GET a REST path; prints the response body. Maps HTTP errors to exit codes.
 api_get() {
