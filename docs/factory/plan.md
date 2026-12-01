@@ -716,3 +716,81 @@ Settings entry:
 
 - Claude Code: [CLI](https://code.claude.com/docs/en/cli-reference), [permissions](https://code.claude.com/docs/en/permissions), [headless](https://code.claude.com/docs/en/headless), [skills](https://code.claude.com/docs/en/skills), [hooks](https://code.claude.com/docs/en/hooks), [authentication](https://code.claude.com/docs/en/authentication), [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
 - GitHub: [concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency), [workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows), [ruleset rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)
+
+## Review findings (2026-11-30)
+
+Unresolved weaknesses found in a review of this plan. None is fixed above yet.
+
+### Where it will break
+
+1. **A signature change kills the run before the tester can fix the tests.** The implementer can't edit
+   tests, but job 3 (`compile`) builds the candidate before job 4 (`test-write`), and `compile-check.sh`
+   compiles test sources too. Renaming or changing any method existing tests use fails both, and goes to
+   `needs-human` before the tester runs. Fix: compile main only until after `test-write`, or let
+   compile-check ignore test-compile errors in files listed under "Existing tests to change".
+2. **Low risk can only ever be a bug fix.** Engine changes need a `fails-on-base` case, but a new node
+   in a sealed hierarchy is `new-api`, and a refactor changes no behaviour. "Small engine changes"
+   (section 2) really means engine bug fixes. Say so, or give the gate a rule for these cases.
+3. **Base runs clash with the test conventions.** `new-api` cases must go in separate files, but
+   `CLAUDE.md` names test classes after the hierarchy (`IEffectTest`), so new cases go into existing
+   files. One `new-api` case there breaks base compilation for the whole test tree and loses the evidence
+   for every `fails-on-base` case. Choose: break the naming rule for factory tests, or have `publish`
+   leave out whole files when compiling base.
+4. **Mapping `T-n` to a test method isn't specified.** Nested classes report as `IEffectTest$Flips` in
+   Surefire XML. Define it in the skills, e.g. a `@DisplayName("T-3: …")` prefix or `@Tag("T-3")`.
+5. **Feedback rounds break Appendix A for the tester.** In round 2 a test file the tester added in round
+   1 shows status `M`, so it is rejected unless approved, and at low risk any removed line is rejected,
+   so the tester can't fix its own test. Treat files the factory added on this issue as new.
+6. **An empty tester diff fails.** A docs/UML-only change, or engine work with no coded case, gives the
+   tester nothing to write, and `check-paths.sh` exits 1 on "No changes". Only the web case skips
+   `/write-tests`.
+7. **The factory can't do card work properly.** `convert-card` runs `java -jar …/TCGdexAPI.jar`, which
+   agents can't run, and `engine/src/main/resources/` doesn't exist in the checkout. The planner is asked
+   to quote source data it has no way to fetch, so numbers would come from model memory. Fix: a trusted
+   workflow step fetches the card JSON into the snapshot.
+8. **The implementer never sees test results.** Every logic error costs a queued round, a draft PR and a
+   manual `/revise`, so the 3-round cap will be hit often. Feeding failing test names and assertion
+   messages back to the implementer once, automatically, is not the deferred review loop and is probably
+   the largest throughput gain.
+9. **The App can't update a branch when `main` changed a workflow.** Without the Workflows permission it
+   can't push that merge (section 7, "update the PR branch afterwards"). Plan for the user to click
+   "Update branch" instead.
+10. **Runs lack context the repo relies on.** `CLAUDE.md` says "always ask 1-3 clarifying questions";
+    unattended runs will do so and produce invalid output, so the skills must override it. `CLAUDE.md`
+    also points to a controller-relative-gap memory note that lives only in local memory (currently
+    empty); move that warning into `docs/UML/README.md`.
+11. **The image drifts from the poms.** `compile-check.sh` uses a baked classpath and `web-check.sh` the
+    image's `node_modules`; a pom or lockfile change gives false failures until the image is rebuilt.
+    Tag the image with a hash of the poms and `package-lock.json` and refuse a mismatch. Also,
+    `npm run build` is `tsc -b` over `tsconfig.app.json` and `tsconfig.node.json` (which covers
+    `vite.config.ts`), so copying only `web/src` probably won't type-check as described.
+
+### Contradictions and stale facts
+
+- Section 2, low risk step 2 says a failed auto-gate check needs a human (and ends in a stray `, .`);
+  phase 2's checkpoint and "Raising the risk" say it becomes high risk.
+- Section 1 lists `build`, `test` and `lint` CI checks; `ci.yml` now has two jobs, `java` and `web`.
+  Check the ruleset's required checks still match.
+- The approved-tests snippet in Appendix A reads only `plan.md`; at high risk the list is in
+  `test-plan.md`.
+- The single global `factory` concurrency group serialises everything, with a 60-minute implement
+  stage; the plan doesn't say why that is acceptable.
+
+### Security
+
+- GraphQL `Issue` probably exposes `lastEditedAt` and `editor`, which would settle the edit-detection
+  item in section 9. Confirm.
+- Pin the required `factory-policy` check's expected source to GitHub Actions.
+- `ci.yml` runs on factory PRs with Maven and npm caches on, which reads oddly next to section 6's cache
+  rule. PR caches can't be read by `main`, so it is probably fine; say so.
+
+### Scope
+
+- The plan builds a GitHub App, 4 workflows, 9 jobs, an agent container, an egress proxy, a guard hook
+  and a stub API for one reviewer who already reviews every merge. Most of it guards the subscription
+  token because agents run in public CI.
+- Evaluate Anthropic's `claude-code-action`, which may cover the runner, token handling and posting.
+- Before phase 2, run phases 1 and 4 locally with the same skills and `check-paths.sh` to see whether
+  the split produces mergeable PRs. Weaknesses 1–5 would surface quickly.
+- Suggested order: fix 1, 2 and 7 in the design, define 4 before writing the skills, then the local dry
+  run.
