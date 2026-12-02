@@ -1,6 +1,6 @@
 # Software factory: design v2
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 This document is self-contained. It replaces the earlier design in `plan.md`; nothing here depends on
 reading that file.
@@ -65,6 +65,7 @@ script in Appendix A have been tested, and only locally.
 | Once a run starts, the user raises its risk only with `/escalate`, so the raise is recorded; label changes are ignored | 2026-12-01 |
 | `manual` checkboxes in the PR are a reminder; they don't block the merge | 2026-12-01 |
 | A PR `/revise` also runs every role whose criteria it changed | 2026-12-01 |
+| Session caps (section 8): requirements 15 min, each review 10, developer 30, tester 20, each fix round 20, review 15; turn caps cut by the same proportion | 2026-12-02 |
 
 Everything else here is proposed detail.
 
@@ -657,9 +658,10 @@ not approved.
 - Invoke scripts with `bash path`. The existing scripts are committed as non-executable.
 - One status comment, edited in place, shows the stage, error, turns and run link.
 - Retries reuse saved outputs and check for an existing comment, branch or PR before creating one.
-- Starting caps: requirements 30 minutes and 40 turns; each requirements review 15 minutes and 25 turns;
-  developer 90 minutes and 150 turns; tester 60 minutes and 100 turns; each fix round 45 minutes and 80
-  turns; review 30 minutes and 40 turns. Don't rely on `--max-budget-usd`: whether it applies to a
+- Starting caps: requirements 15 minutes and 20 turns; each requirements review 10 minutes and 17 turns;
+  developer 30 minutes and 50 turns; tester 20 minutes and 33 turns; each fix round 20 minutes and 35
+  turns; review 15 minutes and 20 turns. Time them in phase 1 and pilot A, and adjust; a cap that is
+  hit costs a `/retry`, not quota. Don't rely on `--max-budget-usd`: whether it applies to a
   subscription isn't documented. After 3 build rounds on one issue (fix rounds not counted), stop at
   `needs-human`; `/retry` allows one more.
 
@@ -779,10 +781,9 @@ see whether the split produces mergeable PRs before building the CI machinery.
 4. Should `review-changes` also run at low risk, now that the developer tests its own code?
 5. Which models write, review, implement and test?
 6. How is a `setup-token` token revoked? Needed before step 6 ends.
-7. Are the caps in section 8 acceptable? Needed before phase 2.
-8. Is the core engine file list right, and is 8 source files or 150 changed lines a useful **Large
+7. Is the core engine file list right, and is 8 source files or 150 changed lines a useful **Large
    change** threshold? Set both from pilot A's data.
-9. Should the global `factory` concurrency group stay, given that a run may take two hours? It keeps
+8. Should the global `factory` concurrency group stay, given that a run may take two hours? It keeps
    subscription use predictable, at the cost of a queue.
 
 **Verify while building** (assumed, or not settled by the documentation read so far):
